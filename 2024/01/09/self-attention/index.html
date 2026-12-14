@@ -373,6 +373,7 @@ u_i(p+k)=
 <h2 id="decoder">Decoder</h2>
 <p>每层依次做 Masked Self-Attention、Cross-Attention 和 FFN，三个子层各有残差连接和 LayerNorm。训练时将目标序列右移一位。掩码自注意力在 softmax 前把未来位置的分数设为 \(-\infty\)，让每个位置只能看到当前及之前的输入。</p>
 <p>交叉注意力的 \(Q\) 来自解码器的前一个子层，\(K,V\) 则从编码器最后一层的输出分别投影得到。最后将解码器输出线性映射到词表，再用 softmax 得到下一个 token 的概率分布。训练时可并行计算各位置，推理时则逐 token 生成。</p>
+<p><strong>续篇：</strong><a href="/2026/12/14/llm-inference-kv-cache/">从 Transformer 到大语言模型：推理与 KV Cache</a>。接着看现代大模型如何从提示词生成下一个 token，以及 KV Cache 为什么能省掉重复计算。</p>
 
         </div>
 
