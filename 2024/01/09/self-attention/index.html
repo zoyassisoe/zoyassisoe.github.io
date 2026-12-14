@@ -344,10 +344,65 @@ B^T=\operatorname{softmax}_{\rm row}
 \]</span></p>
 <p>两边都是固定一个 query，在所有可用的 key 上做归一化。只看矩阵的 shape 很容易把这里写错，因为把一个 <span class="math inline">\(4\times4\)</span> 的矩阵转置一下还是 <span class="math inline">\(4\times4\)</span>。</p>
 <h1 id="transformer">Transformer</h1>
-<p><a href="https://arxiv.org/abs/1706.03762">原论文</a>的 Transformer 由 Encoder 和 Decoder 两部分组成，各堆叠 6 层。两边的输入都是词向量加上位置编码。下面按原论文的结构来写，省略 dropout。</p>
-<p><strong>Encoder：</strong>每层先做 Multi-Head Self-Attention，再做逐位置的前馈网络（FFN）。每个头从同一序列分别投影出 Q、K、V，独立计算注意力。各头的结果沿特征维拼接，再做一次线性变换。FFN 对每个位置独立应用同一个两层网络，中间用 ReLU 激活。</p>
-<p><strong>Decoder：</strong>每层依次做 Masked Self-Attention、Cross-Attention 和 FFN。训练时目标序列右移一位作为输入；因果掩码让每个位置只能看当前及之前的输入。Cross-Attention 的 Q 来自 Decoder 前一个子层，K、V 来自 Encoder 最后一层的输出。</p>
-<p>每个子层都先把输出与子层输入相加，再做 LayerNorm，即 Post-LN。最后将 Decoder 的输出线性映射到词表维度，再经 softmax 得到下一个词的概率分布。</p>
+<p>前面算出了 Self-Attention 的输出，接下来看它在 <a href="https://arxiv.org/html/1706.03762v7">Transformer</a> 里用在哪里。原论文的 Encoder 和 Decoder 各有 6 层，同一侧的各层结构相同，参数不共享。图中省略了 dropout。</p>
+<figure id="transformer-architecture" style="margin:1.4em 0;">
+<div style="overflow-x:auto;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 540" role="img" aria-labelledby="tf-chart-title tf-chart-desc" style="display:block;width:100%;height:auto;min-width:520px;">
+<title id="tf-chart-title">原版 Transformer 编码器和解码器架构</title>
+<desc id="tf-chart-desc">从下往上读。左边编码器将源序列的词嵌入与位置编码相加，经六层自注意力和前馈网络，输出供右侧交叉注意力使用的 K 和 V。右边解码器将右移的目标序列经嵌入和位置编码送入六层解码块，每层依次执行掩码自注意力、交叉注意力和前馈网络，最后投影到词表。每个子层都有残差连接和层归一化。</desc>
+<defs><marker id="tf-arrow-main" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#334155"/></marker><marker id="tf-arrow-memory" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#025a9c"/></marker></defs>
+<rect x="2" y="2" width="676" height="536" rx="18" fill="#f8fafc" stroke="#cbd5e1"/>
+<g font-family="system-ui, 'Noto Sans CJK SC', sans-serif" fill="#152334">
+  <text x="25" y="37" font-size="19" font-weight="700">Transformer · Encoder–Decoder</text>
+  <text x="25" y="61" font-size="14" fill="#475569">原论文结构 · 从下往上读</text>
+  <rect x="22" y="166" width="273" height="240" rx="14" fill="#eaf4ff" stroke="#a7c9e7"/>
+  <rect x="385" y="166" width="273" height="240" rx="14" fill="#fff4e5" stroke="#dbbb8a"/>
+  <text x="42" y="193" font-size="17" font-weight="700" fill="#174b77">Encoder</text>
+  <text x="257" y="193" font-size="16" font-weight="700" fill="#174b77">×6</text>
+  <text x="405" y="193" font-size="17" font-weight="700" fill="#754414">Decoder</text>
+  <text x="620" y="193" font-size="16" font-weight="700" fill="#754414">×6</text>
+  <g fill="white" stroke="#a7c9e7"><rect x="44" y="212" width="229" height="50" rx="8"/><rect x="44" y="349" width="229" height="42" rx="8"/><rect x="44" y="434" width="229" height="43" rx="8"/></g>
+  <g fill="white" stroke="#dbbb8a"><rect x="407" y="212" width="229" height="50" rx="8"/><rect x="407" y="281" width="229" height="49" rx="8"/><rect x="407" y="349" width="229" height="42" rx="8"/><rect x="407" y="434" width="229" height="43" rx="8"/><rect x="407" y="62" width="229" height="60" rx="8"/></g>
+  <g fill="none" stroke="#334155" stroke-width="2" marker-end="url(#tf-arrow-main)">
+    <path d="M158 496V479"/><path d="M158 433V393"/><path d="M158 347V265"/>
+    <path d="M521 496V479"/><path d="M521 433V393"/><path d="M521 347V332"/><path d="M521 279V265"/><path d="M521 210V125"/>
+  </g>
+  <path d="M158 210V133H341V305H404" fill="none" stroke="#025a9c" stroke-width="2.5" marker-end="url(#tf-arrow-memory)"/>
+  <text x="248" y="122" text-anchor="middle" font-size="15" font-weight="700" fill="#025a9c">编码器输出 → K、V</text>
+  <g text-anchor="middle" font-size="17" font-weight="600">
+    <text x="158" y="243">逐位置 FFN</text><text x="158" y="376">多头自注意力</text><text x="158" y="461">词嵌入 + 位置编码</text><text x="158" y="517">源序列</text>
+    <text x="521" y="243">逐位置 FFN</text><text x="521" y="311">多头交叉注意力</text><text x="521" y="376">多头掩码自注意力</text><text x="521" y="461">词嵌入 + 位置编码</text><text x="521" y="517">右移后的目标序列</text>
+    <text x="521" y="86">词表投影 + softmax</text><text x="521" y="108" font-size="14" font-weight="400" fill="#475569">下一个 token 的概率</text>
+  </g>
+</g>
+</svg>
+</div>
+<figcaption>蓝线是编码器最后一层的输出，供每一层 Decoder 的交叉注意力生成 K、V；Q 来自 Decoder。图中每个注意力或 FFN 子层之后都接残差相加和 LayerNorm。</figcaption>
+</figure>
+<h2 id="positional-encoding">位置编码（Positional Encoding）</h2>
+<p>前面已经按顺序把序列排成矩阵，为什么还要加位置编码？先不加位置编码和 mask。若用置换矩阵 \(P\) 重排 \(X\) 的列，\(Q,K,V\) 的列也会跟着重排。对同一个 query，参与加权求和的 key 和 value 始终成对移动，结果没变，只是输出也换到了对应的列。记这层 Self-Attention 为 \(F\)，就有</p>
+<span class="math display">\[F(XP)=F(X)P.\]</span>
+<p>这叫置换等变性：列在矩阵里排得有先有后，运算本身却不使用这层顺序。Decoder 的因果掩码决定哪些位置可以互相看见，位置编码则把位置直接写进输入向量。</p>
+<p>原论文在 Encoder 和 Decoder 的第一层之前，将词嵌入乘以 \(\sqrt{d_{\rm model}}\)，再加上同维度的位置编码。记 \(d=d_{\rm model}\)，位置 \(p\) 和维度下标都从 0 开始：</p>
+<span class="math display">\[\begin{aligned}
+x^p&amp;=\sqrt d\,e^p+PE(p),\\
+\omega_i&amp;=10000^{-2i/d},\\
+PE(p,2i)&amp;=\sin(p\omega_i),\\
+PE(p,2i+1)&amp;=\cos(p\omega_i).
+\end{aligned}\]</span>
+<p>为什么正弦和余弦成对出现？把第 \(2i\) 和 \(2i+1\) 维组成列向量 \(u_i(p)=(\sin(p\omega_i),\cos(p\omega_i))^T\)。位置往后移动 \(k\) 位，令 \(\theta=k\omega_i\)，由两角和公式得到</p>
+<span class="math display">\[
+u_i(p+k)=
+\begin{bmatrix}\cos\theta&amp;\sin\theta\\-\sin\theta&amp;\cos\theta\end{bmatrix}u_i(p).
+\]</span>
+<p>对同一对维度，旋转角度只和移动量 \(k\) 有关，和从哪里开始无关。不同的维度对有不同频率，高频对随位置变化快，低频对变化慢。这是位置编码本身的关系；加上词嵌入再做投影后，注意力分数不因此只取决于相对位置。</p>
+<p>这也是它与 <a href="https://arxiv.org/abs/2104.09864">RoPE</a> 的区别：这里把位置向量加到输入上；RoPE 按位置旋转投影后的 \(q,k\)，两者点积中的旋转可以合并为由相对位置决定的旋转。</p>
+<h2 id="encoder">Encoder</h2>
+<p>每层先做 Multi-Head Self-Attention，再做逐位置的前馈网络（FFN）。每个头从同一序列投影出各自的 \(Q,K,V\)，独立计算注意力，最后沿特征维拼接并做一次线性变换。原论文的 base 模型用 8 个头，每个头输出 64 维，拼起来是 512 维。</p>
+<p>Self-Attention 在位置之间传递信息；FFN 在每个位置上独立应用同一个网络，按 512 → 2048 → 512 变换，中间用 ReLU。每个子层先把输出和输入相加，再做 LayerNorm，即原论文的 Post-LN。</p>
+<h2 id="decoder">Decoder</h2>
+<p>每层依次做 Masked Self-Attention、Cross-Attention 和 FFN，三个子层各有残差连接和 LayerNorm。训练时将目标序列右移一位。掩码自注意力在 softmax 前把未来位置的分数设为 \(-\infty\)，让每个位置只能看到当前及之前的输入。</p>
+<p>交叉注意力的 \(Q\) 来自解码器的前一个子层，\(K,V\) 则从编码器最后一层的输出分别投影得到。最后将解码器输出线性映射到词表，再用 softmax 得到下一个 token 的概率分布。训练时可并行计算各位置，推理时则逐 token 生成。</p>
 
         </div>
 
