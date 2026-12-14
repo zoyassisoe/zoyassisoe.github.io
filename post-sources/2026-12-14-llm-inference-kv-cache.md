@@ -10,6 +10,13 @@ permalink: /2026/12/14/llm-inference-kv-cache/
 
 ## 1. Decoder-only
 
+<figure id="llama-architecture" style="margin:1.25em 0;text-align:center;">
+<div style="overflow-x:auto;" role="region" aria-label="Llama 3.1 官方架构图，可横向滚动" tabindex="0">
+<a href="https://zoyassisoe.github.io/2026/12/14/llm-inference-kv-cache/llama-3-1-meta-original.png"><img src="https://zoyassisoe.github.io/2026/12/14/llm-inference-kv-cache/llama-3-1-meta-original.png" alt="Meta 官方 Llama 3.1 架构图：文本 token 经嵌入、多个自注意力与前馈网络块后输出下一个 token，再送回输入。" width="3840" height="1050" style="display:block;width:100%;min-width:620px;height:auto;margin:0 auto;background:#fff;"></a>
+</div>
+<figcaption>Meta 官方 <a href="https://ai.meta.com/blog/meta-llama-3-1/">Llama 3.1 发布文章</a>原图。图示为 Decoder-only 主干和自回归循环，层内的 RMSNorm、RoPE 和 GQA 见下文。</figcaption>
+</figure>
+
 以 [Llama 3](https://arxiv.org/html/2407.21783v3) 的文本模型为例，提示词和生成的 token 在同一条序列中。和上一篇相比，去掉了 Encoder 和 Cross-Attention，保留了带因果 mask 的 Self-Attention。
 
 设一层的输入为 $X=(x^1,\ldots,x^n)\in\mathbb{R}^{d\times n}$。把一个子层记为 $F$，比较一下归一化的位置：

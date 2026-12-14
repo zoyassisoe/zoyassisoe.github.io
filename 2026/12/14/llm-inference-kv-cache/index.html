@@ -210,6 +210,12 @@
         <div class="post-content">
 <p>接上一篇 <a href="https://zoyassisoe.github.io/2024/01/09/self-attention/">Self-Attention</a>，仍然把一个向量写成一列。现在给输入矩阵 <span class="math inline">\(X\)</span> 增加一列，前面哪些计算可以省掉？</p>
 <h2 id="decoder-only">1. Decoder-only</h2>
+<figure id="llama-architecture" style="margin:1.25em 0;text-align:center;">
+<div style="overflow-x:auto;" role="region" aria-label="Llama 3.1 官方架构图，可横向滚动" tabindex="0">
+<a href="/2026/12/14/llm-inference-kv-cache/llama-3-1-meta-original.png"><img src="/2026/12/14/llm-inference-kv-cache/llama-3-1-meta-original.png" alt="Meta 官方 Llama 3.1 架构图：文本 token 经嵌入、多个自注意力与前馈网络块后输出下一个 token，再送回输入。" width="3840" height="1050" style="display:block;width:100%;min-width:620px;height:auto;margin:0 auto;background:#fff;"></a>
+</div>
+<figcaption>Meta 官方 <a href="https://ai.meta.com/blog/meta-llama-3-1/">Llama 3.1 发布文章</a>原图。图示为 Decoder-only 主干和自回归循环，层内的 RMSNorm、RoPE 和 GQA 见下文。</figcaption>
+</figure>
 <p>以 <a href="https://arxiv.org/html/2407.21783v3">Llama 3</a> 的文本模型为例，提示词和生成的 token 在同一条序列中。和上一篇相比，去掉了 Encoder 和 Cross-Attention，保留了带因果 mask 的 Self-Attention。</p>
 <p>设一层的输入为 <span class="math inline">\(X=(x^1,\ldots,x^n)\in\mathbb{R}^{d\times n}\)</span>。把一个子层记为 <span class="math inline">\(F\)</span>，比较一下归一化的位置：</p>
 <p><div style="overflow-x:auto;"><span class="math display">\[
