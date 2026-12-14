@@ -255,17 +255,19 @@ BB BC CD，AB有匹配，BB没有匹配，BC有匹配，CD有匹配</li>
 在attention的算法中，将 - 新输入x看为query - 数据集中的输入<span class="math inline">\(x_1,x_2,...,x_n\)</span>看为key -
 数据集中的输出<span class="math inline">\(y_1,y_2,...,y_n\)</span>看为value<br>
 然后分别对比x与<span class="math inline">\(x_1,x_2,...,x_n\)</span>的相似度，得到注意力分数<span class="math inline">\(a_1(x,x_1),...,a_n(x,x_n)\)</span>，从而得到<span class="math inline">\(f(x)=\sum_{i=1}^na_i(x,x_i)y_i\)</span><br>
-在这里使用Nadaraya-Watson核回归来计算注意力分数。 <span class="math display">\[a_i(x,x_i)=\sum_{i=1}^n\frac{K(x-x_i)}{\sum_{j=1}^nK(x-x_j)}\]</span>
+在这里使用Nadaraya-Watson核回归来计算注意力分数。 <span class="math display">\[a_i(x,x_i)=\frac{K(x-x_i)}{\sum_{j=1}^nK(x-x_j)},\qquad \sum_{i=1}^n a_i(x,x_i)=1\]</span>
 其中K是核，在这里选择高斯核函数。 <span class="math display">\[K(u) =
-\frac{1}{\sqrt{2\pi}} \exp\left(-\frac{u^2}{2}\right)\]</span> 综上
-<span class="math display">\[f(x)=\sum_{i=1}^nsoftmax(-\frac12(x-x_i)^2)y_i\]</span>
-## 实现 <figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">import</span> matplotlib.pyplot <span class="keyword">as</span> plt</span><br><span class="line">plt.rcParams[<span class="string">&#x27;font.sans-serif&#x27;</span>] = [<span class="string">&#x27;SimHei&#x27;</span>]  <span class="comment"># 使用中文字体（例如宋体）</span></span><br><span class="line">plt.rcParams[<span class="string">&#x27;axes.unicode_minus&#x27;</span>] = <span class="literal">False</span>    <span class="comment"># 解决负号显示问题</span></span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">f</span>(<span class="params">x</span>):</span><br><span class="line">    <span class="keyword">return</span> <span class="number">2</span>*torch.sin(x) + x**<span class="number">0.8</span></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">net</span>(<span class="params"><span class="built_in">input</span>, x_train, y_train</span>):</span><br><span class="line">    scores = []</span><br><span class="line">    output = []</span><br><span class="line">    <span class="keyword">for</span> x <span class="keyword">in</span> <span class="built_in">input</span>:</span><br><span class="line">        score = torch.softmax(-<span class="number">0.5</span>*(x-x_train)**<span class="number">2</span>, dim=<span class="number">0</span>)</span><br><span class="line">        y_hat = torch.matmul(score, y_train)</span><br><span class="line">        output.append(y_hat)</span><br><span class="line">        scores.append(score)</span><br><span class="line">    <span class="keyword">return</span> torch.stack(output, dim=<span class="number">0</span>), torch.stack(scores, dim=<span class="number">1</span>)</span><br><span class="line"></span><br><span class="line">x_train,_ = torch.sort(torch.rand(<span class="number">100</span>)*<span class="number">10</span>)</span><br><span class="line">y_train = f(x_train)</span><br><span class="line">y_hat, scores = net(x_train, x_train, y_train)</span><br><span class="line">y_hat, y_train</span><br><span class="line"></span><br><span class="line">plt.plot(x_train, y_train, label=<span class="string">&#x27;真实值&#x27;</span>)</span><br><span class="line">plt.plot(x_train, y_hat, label=<span class="string">&#x27;预测值&#x27;</span>)</span><br><span class="line">plt.legend()</span><br></pre></td></tr></table></figure> <img src="/2024/01/09/self-attention/image.png" alt="Alt text"><br>
-<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">plt.figure(figsize=(<span class="number">4</span>,<span class="number">3</span>))</span><br><span class="line">heatmap = plt.imshow(scores, cmap=<span class="string">&#x27;Reds&#x27;</span>)</span><br><span class="line">plt.colorbar(heatmap)</span><br></pre></td></tr></table></figure> 下图是注意力分数矩阵的热力图，图中(i,j)位置表示<span class="math inline">\(a_j(x_i,x_j)\)</span>，可以看出序列X中每一个元素给周围元素的权重比较大。
+\frac{1}{\sqrt{2\pi}} \exp\left(-\frac{u^2}{2}\right)\]</span> 令 <span class="math inline">\(s_i=-\tfrac12(x-x_i)^2\)</span>，对所有候选点的分数一起做 softmax，得到归一化权重：<span class="math display">\[f(x)=\sum_{i=1}^n[\operatorname{softmax}(s)]_i\,y_i.\]</span></p>
+<h2 id="核回归实现">实现</h2>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">import</span> matplotlib.pyplot <span class="keyword">as</span> plt</span><br><span class="line">plt.rcParams[<span class="string">&#x27;font.sans-serif&#x27;</span>] = [<span class="string">&#x27;SimHei&#x27;</span>]  <span class="comment"># 使用中文字体（例如宋体）</span></span><br><span class="line">plt.rcParams[<span class="string">&#x27;axes.unicode_minus&#x27;</span>] = <span class="literal">False</span>    <span class="comment"># 解决负号显示问题</span></span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">f</span>(<span class="params">x</span>):</span><br><span class="line">    <span class="keyword">return</span> <span class="number">2</span>*torch.sin(x) + x**<span class="number">0.8</span></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">net</span>(<span class="params"><span class="built_in">input</span>, x_train, y_train</span>):</span><br><span class="line">    scores = []</span><br><span class="line">    output = []</span><br><span class="line">    <span class="keyword">for</span> x <span class="keyword">in</span> <span class="built_in">input</span>:</span><br><span class="line">        score = torch.softmax(-<span class="number">0.5</span>*(x-x_train)**<span class="number">2</span>, dim=<span class="number">0</span>)</span><br><span class="line">        y_hat = torch.matmul(score, y_train)</span><br><span class="line">        output.append(y_hat)</span><br><span class="line">        scores.append(score)</span><br><span class="line">    <span class="keyword">return</span> torch.stack(output, dim=<span class="number">0</span>), torch.stack(scores, dim=<span class="number">1</span>)</span><br><span class="line"></span><br><span class="line">x_train,_ = torch.sort(torch.rand(<span class="number">100</span>)*<span class="number">10</span>)</span><br><span class="line">y_train = f(x_train)</span><br><span class="line">y_hat, scores = net(x_train, x_train, y_train)</span><br><span class="line">y_hat, y_train</span><br><span class="line"></span><br><span class="line">plt.plot(x_train, y_train, label=<span class="string">&#x27;真实值&#x27;</span>)</span><br><span class="line">plt.plot(x_train, y_hat, label=<span class="string">&#x27;预测值&#x27;</span>)</span><br><span class="line">plt.legend()</span><br></pre></td></tr></table></figure>
+<p><img src="/2024/01/09/self-attention/image.png" alt="Alt text"></p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">plt.figure(figsize=(<span class="number">4</span>,<span class="number">3</span>))</span><br><span class="line">heatmap = plt.imshow(scores, cmap=<span class="string">&#x27;Reds&#x27;</span>)</span><br><span class="line">plt.colorbar(heatmap)</span><br></pre></td></tr></table></figure>
+<p>下图是注意力权重的热力图。<code>torch.stack(scores, dim=1)</code> 把每个 query 的权重放在一列，因此第 <span class="math inline">\(i\)</span> 行、第 <span class="math inline">\(j\)</span> 列是 <span class="math inline">\(a_i(x_j,x_i)\)</span>。横轴是 query，纵轴是 key。这里用同一组排过序的输入当 query 和 key，所以较大的权重集中在对角线附近。
 <img src="/2024/01/09/self-attention/image2.png" alt="Alt text"></p>
 <h2 id="真正的注意力机制attention">真正的注意力机制(Attention)</h2>
 <p>将query记为q，key记为k，value记为v。现在<span class="math inline">\(q\in R^q, k\in R^k, v\in
 R^v\)</span>，k、v是成对出现<span class="math inline">\({(k_1,v_1),(k_2,v_2),...,(k_n,v_n)}\)</span>.
-上面的例子中计算注意力分数的函数是一个提前设计好的函数,没有需要学习的参数.从效果上看拟合效果一般.下面引入新的计算注意力分数的算法:<br>
+上面的例子中计算注意力分数的函数是一个提前设计好的函数,没有需要学习的参数.从效果上看拟合效果一般。上面直接用核函数算的是归一化权重，下面的加性注意力和点积注意力先算分数，再对每个 query 的所有 key 做 softmax：<br>
 <strong>1.Additive Attention:</strong><br>
 <span class="math inline">\(a(q,k_i)=W_v^Ttanh(W_kk_i+W_qq)\)</span><br>
 其中<span class="math inline">\(W_k\in R^{h\times k}, W_q\in R^{h\times
@@ -280,34 +282,173 @@ d\)</span><br>
 <h1 id="self-attention设计思想">self-attention设计思想</h1>
 <p>Self-attention（自注意力机制）是一种在深度学习模型中用于捕捉序列内部关系的重要机制。Self-attention主要用于处理序列数据，Self-attention的优势在于它能够捕捉序列中任意两个位置之间的关系，而不受到距离的限制。这使得模型能够更好地理解长序列的依赖关系。<br>
 <a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=gmsMY5kc-zw&amp;list=PLJV_el3uVTsMhtt7_Y6sgTHGHp1Vb2P2J&amp;index=11">Hung-yi
-Lee:【機器學習2021】自注意力機制 (Self-attention) (下)</a><br>
-对于一个输入序列<span class="math inline">\(X=(a^1, a^2, a^3,
-a^4)\)</span>,self-attention从序列本身抽取出query,key,value. <span class="math display">\[
-query=W^qX=W^q(a^1,a^2,a^3,a^4) \\\\
-key=W^kX=W^k(a^1,a^2,a^3,a^4) \\\\
-value=W^vX=W^v(a^1,a^2,a^3,a^4) \\\\
-\]</span> 再使用Dot-Product来计算注意力分数(attention
-scores).如下图所示: <img src="/2024/01/09/self-attention/1.png"> - <span class="math inline">\((b^1, b^2, b^3,
-b^4)\)</span>是self-attention层的输出。</p>
+Lee:【機器學習2021】自注意力機制 (Self-attention) (下)</a><br></p>
+<p>下面这个图只画了第一个输出 \(b^1\)：固定 \(q^1\)，依次和 \(k^1,k^2,k^3,k^4\) 打分，然后用归一化后的四个权重加权 \(v^1,v^2,v^3,v^4\)。图里带撇的 \(\alpha'_{1,j}\)，就是下面的 \(\widehat A_{j1}\)。</p>
+<p><img src="/2024/01/09/self-attention/1.png" alt="固定第一个 query，与四个 key 打分后对各个 value 加权求和"></p>
 <h2 id="从矩阵乘法看">从矩阵乘法看</h2>
+<p>先只求一个 <span class="math inline">\(b^1\)</span>。前面做回归的时候，给定一个 <span class="math inline">\(x\)</span>，需要把这个 <span class="math inline">\(x\)</span> 和所有的 <span class="math inline">\(x_i\)</span> 比较一遍。换到这里也一样，求 <span class="math inline">\(b^1\)</span> 的时候先把 <span class="math inline">\(q^1\)</span> 固定下来。</p>
+<p>还是把一个向量写成一列，上标表示序列中的位置。</p>
 <p><span class="math display">\[
-Q=W^qX=W^q(a^1,a^2,a^3,a^4) \\
-K=W^kX=W^k(a^1,a^2,a^3,a^4) \\
-V=W^vX=W^v(a^1,a^2,a^3,a^4) \\
-\alpha_{11},\alpha_{12},\alpha_{13},\alpha_{14} =
-(q^1,k^1),(q^2,k^2),(q^3,k^3),(q^4,k^4)其中(,)表示向量内积 \\\\
-令A=
+\begin{aligned}
+Q&amp;=W^qX=(q^1,q^2,q^3,q^4),\\
+K&amp;=W^kX=(k^1,k^2,k^3,k^4),\\
+V&amp;=W^vX=(v^1,v^2,v^3,v^4).
+\end{aligned}
+\]</span></p>
+<p>记 <span class="math inline">\(\alpha_{ij}=\langle q^i,k^j\rangle\)</span>，第一个下标是 query 的位置，第二个下标是 key 的位置。那么</p>
+<p><span class="math display">\[
+K^Tq^1=
 \begin{bmatrix}
-    \alpha_{11} &amp; \alpha_{21} &amp; \alpha_{31} &amp; \alpha_{41} \\
-    \alpha_{12} &amp; \alpha_{22} &amp; \alpha_{32} &amp; \alpha_{42} \\
-    \alpha_{13} &amp; \alpha_{23} &amp; \alpha_{33} &amp; \alpha_{43} \\
-    \alpha_{14} &amp; \alpha_{24} &amp; \alpha_{34} &amp; \alpha_{44} \\
+\langle q^1,k^1\rangle\\
+\langle q^1,k^2\rangle\\
+\langle q^1,k^3\rangle\\
+\langle q^1,k^4\rangle
 \end{bmatrix}
-=K^TQ=(k^1,k^2,k^3,k^4)^T(q^1,q^2,q^3,q^4) \\
-\hat{A} = Softmax(A/\sqrt d) \\
-B = V\hat{A} = (v^1,v^2,v^3,v^4)\hat{A}
-\]</span> 综上 <span class="math display">\[B =  V\sigma(K^TQ/\sqrt
-d)\]</span> 其中<span class="math inline">\(\sigma\)</span>是Softmax</p>
+=
+\begin{bmatrix}
+\alpha_{11}\\
+\alpha_{12}\\
+\alpha_{13}\\
+\alpha_{14}
+\end{bmatrix}.
+\]</span></p>
+<p>如果把 <span class="math inline">\(q\)</span> 也跟着 <span class="math inline">\(k\)</span> 一起换，得到的就是 <span class="math inline">\(\alpha_{11},\alpha_{22},\alpha_{33},\alpha_{44}\)</span>。这样只算了每个位置和它自己，<span class="math inline">\(b^1\)</span> 里面 <span class="math inline">\(v^2\)</span> 该占多大的权重还不知道。</p>
+<p>设 <span class="math inline">\(q^i,k^j\)</span> 的维度均为 <span class="math inline">\(d_k\)</span>。将上面这一列除以 <span class="math inline">\(\sqrt{d_k}\)</span> 再做 softmax，用得到的四个数对 <span class="math inline">\(v^1,\ldots,v^4\)</span> 加权求和，就有</p>
+<p><span class="math display">\[
+b^1=V\operatorname{softmax}\left(\frac{K^Tq^1}{\sqrt{d_k}}\right).
+\]</span></p>
+<p>为什么要除以 <span class="math inline">\(\sqrt{d_k}\)</span>？假设 <span class="math inline">\(q,k\)</span> 的各个分量相互独立，均值为 0，方差为 1，那么内积是 <span class="math inline">\(d_k\)</span> 项的和，方差就是 <span class="math inline">\(d_k\)</span>。除以它的标准差，可以避免维度增大时分数的尺度也跟着增大，导致 softmax 很容易就接近 one-hot。</p>
+<p>把剩下的三个 <span class="math inline">\(q\)</span> 也放进来一起算，令</p>
+<p><span class="math display">\[
+A=K^TQ=
+\begin{bmatrix}
+\alpha_{11}&amp;\alpha_{21}&amp;\alpha_{31}&amp;\alpha_{41}\\
+\alpha_{12}&amp;\alpha_{22}&amp;\alpha_{32}&amp;\alpha_{42}\\
+\alpha_{13}&amp;\alpha_{23}&amp;\alpha_{33}&amp;\alpha_{43}\\
+\alpha_{14}&amp;\alpha_{24}&amp;\alpha_{34}&amp;\alpha_{44}
+\end{bmatrix}.
+\]</span></p>
+<p>注意 <span class="math inline">\(\alpha_{12}\)</span> 在第二行第一列。<span class="math inline">\(A\)</span> 的第 <span class="math inline">\(i\)</span> 列对应 <span class="math inline">\(q^i\)</span>，所以这里的 softmax 是<strong>对每一列分别做</strong>的。</p>
+<p><span class="math display">\[
+\begin{aligned}
+\widehat A_{ji}
+&amp;=\frac{\exp(\alpha_{ij}/\sqrt{d_k})}
+{\sum_{\ell=1}^{4}\exp(\alpha_{i\ell}/\sqrt{d_k})},\\
+B&amp;=V\widehat A=(b^1,b^2,b^3,b^4).
+\end{aligned}
+\]</span></p>
+<p><a href="https://arxiv.org/html/1706.03762v7#S3.SS2.SSS1">论文</a>里怎么是 <span class="math inline">\(QK^T\)</span>，而且 <span class="math inline">\(V\)</span> 还乘在右边？把每个向量写成一行就行了。记 <span class="math inline">\(Q_r=Q^T\)</span>，<span class="math inline">\(K_r=K^T\)</span>，<span class="math inline">\(V_r=V^T\)</span>，则</p>
+<p><span class="math display">\[
+B^T=\operatorname{softmax}_{\rm row}
+\left(\frac{Q_rK_r^T}{\sqrt{d_k}}\right)V_r.
+\]</span></p>
+<p>两边都是固定一个 query，在所有可用的 key 上做归一化。只看矩阵的 shape 很容易把这里写错，因为把一个 <span class="math inline">\(4\times4\)</span> 的矩阵转置一下还是 <span class="math inline">\(4\times4\)</span>。</p>
+<h1 id="transformer">Transformer</h1>
+<p>回到开头的中英文翻译。前面用 GRU 写 Decoder 的时候有这么一行：</p>
+<pre class="python"><code>context = state[-1].repeat(x.shape[0], 1, 1)</code></pre>
+<p>训练时把整个英文序列一次传进去，拼到每个英文词后面的都是同一个向量。比如翻译“今天早上吃的什么？”，生成 eat 和 morning 时，GRU 的隐状态会变，但这里重复拼进去的中文信息是一样的。</p>
+<p>既然已经有了 Attention，能不能把中文每个位置的输出都留着，等要生成某个英文词的时候，再去算各个位置的权重？先看中文这边的输出是怎么得到的。</p>
+<h2 id="位置信息">位置信息</h2>
+<p>假如把“我爱你”换成“你爱我”，中间的“爱”没有动。只用词向量做一次不带 mask 的 Self-Attention，“爱”对应的 <span class="math inline">\(q\)</span> 没变，“我”和“你”对应的两对 <span class="math inline">\((k,v)\)</span> 交换了一下顺序。加权求和的时候把两项的顺序交换一下，结果当然还是一样的。</p>
+<p>所以只看“爱”这个位置的输出，还不知道到底是谁爱谁。</p>
+<p><a href="https://arxiv.org/html/1706.03762v7#S3.SS5">原文第 3.5 节</a>在 Encoder 和 Decoder 的输入端都加了位置编码。对位置 <span class="math inline">\(p\)</span>，相邻两维分别取</p>
+<p><span class="math display">\[
+\begin{aligned}
+\omega_i&amp;=10000^{-2i/d_{\rm model}},\\
+PE(p,2i)&amp;=\sin(p\omega_i),\\
+PE(p,2i+1)&amp;=\cos(p\omega_i).
+\end{aligned}
+\]</span></p>
+<p>位置编码和词向量的维度一样，直接相加。这样“我”放在第一列和第三列，传进去的向量就不同了。</p>
+<h2 id="multi-head-attention">Multi-Head Attention</h2>
+<p>刚才求一个 <span class="math inline">\(b^1\)</span> 的时候有四个权重。假如 <span class="math inline">\(v^j\)</span> 是个 64 维的向量，那么这 64 个分量乘的都是同一个权重 <span class="math inline">\(\widehat A_{j1}\)</span>。想让另外一组特征有自己的一套权重怎么办？</p>
+<p>多做几组 <span class="math inline">\(W^q,W^k,W^v\)</span>，每组各算各的 Attention。把第 <span class="math inline">\(r\)</span> 组的输出记为 <span class="math inline">\(B_r\)</span>，按特征维拼起来，再乘一个 <span class="math inline">\(W^o\)</span>：</p>
+<p><span class="math display">\[
+\operatorname{MHA}(X)=W^o
+\begin{bmatrix}
+B_1\\
+B_2\\
+\vdots\\
+B_h
+\end{bmatrix}.
+\]</span></p>
+<p>原论文的 base 模型取 <span class="math inline">\(d_{\rm model}=512\)</span>，<span class="math inline">\(h=8\)</span>，每个头的 <span class="math inline">\(d_k=d_v=64\)</span>。还是前面四个输入，每个头得到一个 <span class="math inline">\(64\times4\)</span> 的矩阵，八个头拼起来就是 <span class="math inline">\(512\times4\)</span>。输入还是那四个位置，每个头都能看到这四个位置。</p>
+<h2 id="encoder">Encoder</h2>
+<p>先省略 dropout。把加了位置信息的输入记为 <span class="math inline">\(X\)</span>，一层 Encoder 就是</p>
+<p><span class="math display">\[
+\begin{aligned}
+U&amp;=\operatorname{LayerNorm}(X+\operatorname{MHA}(X)),\\
+H&amp;=\operatorname{LayerNorm}(U+\operatorname{FFN}(U)).
+\end{aligned}
+\]</span></p>
+<p>其中 FFN 对每一列单独做同一个运算：</p>
+<p><span class="math display">\[
+\operatorname{FFN}(u)=W_2\operatorname{ReLU}(W_1u+c_1)+c_2.
+\]</span></p>
+<p>用上面的参数，FFN 把每列从 512 维变成 2048 维，再变回 512 维。比如现在单独改一下 <span class="math inline">\(U\)</span> 的第二列，第一列的 FFN 输出不会跟着变。而在 Self-Attention 中改了第二列，第一列的输出也可能变化。</p>
+<p>公式中的加法是残差连接，LayerNorm 在一列的特征维上做归一化。这里按原论文先相加再归一化，叫 Post-LN。有些代码写成 <span class="math inline">\(X+F(\operatorname{LayerNorm}(X))\)</span>，这个是 <a href="https://proceedings.mlr.press/v119/xiong20b.html">Pre-LN</a>。</p>
+<p>原论文把这样的层叠了六层，层与层之间参数不同。记最后的输出为 <span class="math inline">\(E\)</span>，输入有 <span class="math inline">\(n\)</span> 个位置，<span class="math inline">\(E\)</span> 就有 <span class="math inline">\(n\)</span> 列。</p>
+<h2 id="decoder">Decoder</h2>
+<p>还是拿“今天早上吃的什么？”举例。假设给出的译文是 what did you eat this morning ?，训练的时候和前面代码中的 <code>dec_input</code> 一样，先错开一位：</p>
+<pre class="text"><code>输入：&lt;bos&gt;  what  did  you  eat   this     morning  ?
+标签：what   did   you  eat  this  morning  ?        &lt;eos&gt;</code></pre>
+<p>看第四列，输入是 you，需要预测 eat。现在有个问题，答案 eat 就在输入的第五列，如果直接用前面的 Self-Attention 去算，第四列也能看到第五列。</p>
+<p>因此在 softmax <strong>之前</strong>加一个 mask。仍然按列放 query，行放 key，只写前四个位置：</p>
+<p><span class="math display">\[
+M=
+\begin{bmatrix}
+0       &amp;0       &amp;0       &amp;0\\
+-\infty &amp;0       &amp;0       &amp;0\\
+-\infty &amp;-\infty &amp;0       &amp;0\\
+-\infty &amp;-\infty &amp;-\infty &amp;0
+\end{bmatrix}.
+\]</span></p>
+<p><span class="math display">\[
+\widehat A=\operatorname{softmax}_{\rm col}
+\left(\frac{K^TQ}{\sqrt{d_k}}+M\right).
+\]</span></p>
+<p>顺着第二列往下看，只有前两个位置能参与计算。对角线为什么可以保留？因为第二列输入是 what，要预测的是 did。这里是<strong>输入错开一位和 mask 一起起作用</strong>。前面损失函数的 mask 只是让补齐的标签不计入 loss，拦不住模型提前看到答案。</p>
+<p>接下来就可以用到中文序列了。把上面带 mask 的子层做完残差连接和 LayerNorm 后的结果记为 <span class="math inline">\(D\)</span>，取其中一个头来看：</p>
+<p><span class="math display">\[
+Q=W^qD,\qquad K=W^kE,\qquad V=W^vE.
+\]</span></p>
+<p>这就是 Cross-Attention。比如预测 eat，用 <span class="math inline">\(D\)</span> 的第四列得到 <span class="math inline">\(q^4\)</span>，再跟中文序列的所有有效位置算内积，最后对中文这边的 <span class="math inline">\(v\)</span> 加权求和。到了预测 morning 时，<span class="math inline">\(E\)</span> 还是那个 <span class="math inline">\(E\)</span>，但 query 换了，权重也就可以不同了。</p>
+<p>假设中文有 <span class="math inline">\(n\)</span> 个位置，英文有 <span class="math inline">\(m\)</span> 个位置，则</p>
+<p><span class="math display">\[
+\underbrace{V}_{d_v\times n}
+\underbrace{\widehat A}_{n\times m}
+=\underbrace{B}_{d_v\times m}.
+\]</span></p>
+<p>这里倒是比 Self-Attention 好记一点。要给 <span class="math inline">\(m\)</span> 个英文位置各算一个结果，最后当然得有 <span class="math inline">\(m\)</span> 列。中文序列已经给全了，不用加刚才的三角 mask，有补齐的位置仍然要屏蔽掉。</p>
+<p>一层 Decoder 依次做 Masked Self-Attention、Cross-Attention 和 FFN，每一部分都有自己的残差连接和 LayerNorm。原论文也是叠六层。最后把每列映射到英文词表的大小，再沿词表做 softmax。前面做 softmax 是算各个位置的权重，这次算的是下一个词的概率。</p>
+<p>训练时，正确的前缀都已经有了，所以这几列可以一起算。预测时一开始只有 <code>&lt;bos&gt;</code>，得到第一个词后再把它接到后面，继续预测，直到生成 <code>&lt;eos&gt;</code> 或达到长度限制。</p>
+<h2 id="写几行代码验证一下">写几行代码验证一下</h2>
+<p>最后看一下上面的 softmax 到底有没有写反。为了能口算，取两个位置，<span class="math inline">\(q,k,v\)</span> 都是一维。第一个 query 对两个 key 的分数取 <span class="math inline">\(\ln 3,0\)</span>，那么两个权重分别是 <span class="math inline">\(3/4,1/4\)</span>。第二个 query 的两个分数都是 0，各占一半。取两个 value 分别为 2 和 10，结果应该是 4 和 6。</p>
+<pre class="python"><code>import numpy as np
+
+Q = np.array([[np.log(3), 0.]])
+K = np.array([[1., 0.]])
+V = np.array([[2., 10.]])
+
+def softmax(x, axis):
+    z = np.exp(x - x.max(axis=axis, keepdims=True))
+    return z / z.sum(axis=axis, keepdims=True)
+
+S = K.T @ Q / np.sqrt(Q.shape[0])
+A = softmax(S, axis=0)
+np.testing.assert_allclose(A.sum(axis=0), 1)
+np.testing.assert_allclose(V @ A, [[4., 6.]])
+
+# 每个向量改写成一行
+Qr, Kr, Vr = Q.T, K.T, V.T
+Br = softmax(Qr @ Kr.T / np.sqrt(Qr.shape[1]), axis=1) @ Vr
+np.testing.assert_allclose(Br, (V @ A).T)
+
+# 第一个位置不能看第二个位置
+M = np.array([[0., 0.], [-np.inf, 0.]])
+np.testing.assert_allclose(V @ softmax(S + M, axis=0), [[2., 6.]])</code></pre>
+<p>加上 mask 以后，第二个结果还是 6，第一个结果从 4 变成了 2。现在把 10 改成多大的数，第一个结果都应该是 2。</p>
+
 
         </div>
 
