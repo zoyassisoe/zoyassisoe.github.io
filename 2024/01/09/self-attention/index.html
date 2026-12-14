@@ -345,39 +345,9 @@ B^T=\operatorname{softmax}_{\rm row}
 <p>两边都是固定一个 query，在所有可用的 key 上做归一化。只看矩阵的 shape 很容易把这里写错，因为把一个 <span class="math inline">\(4\times4\)</span> 的矩阵转置一下还是 <span class="math inline">\(4\times4\)</span>。</p>
 <h1 id="transformer">Transformer</h1>
 <p>前面算出了 Self-Attention 的输出，接下来看它在 <a href="https://arxiv.org/html/1706.03762v7">Transformer</a> 里用在哪里。原论文的 Encoder 和 Decoder 各有 6 层，同一侧的各层结构相同，参数不共享。图中省略了 dropout。</p>
-<figure id="transformer-architecture" style="margin:1.4em 0;">
-<div style="overflow-x:auto;">
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 540" role="img" aria-labelledby="tf-chart-title tf-chart-desc" style="display:block;width:100%;height:auto;min-width:520px;">
-<title id="tf-chart-title">原版 Transformer 编码器和解码器架构</title>
-<desc id="tf-chart-desc">从下往上读。左边编码器将源序列的词嵌入与位置编码相加，经六层自注意力和前馈网络，输出供右侧交叉注意力使用的 K 和 V。右边解码器将右移的目标序列经嵌入和位置编码送入六层解码块，每层依次执行掩码自注意力、交叉注意力和前馈网络，最后投影到词表。每个子层都有残差连接和层归一化。</desc>
-<defs><marker id="tf-arrow-main" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#334155"/></marker><marker id="tf-arrow-memory" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#025a9c"/></marker></defs>
-<rect x="2" y="2" width="676" height="536" rx="18" fill="#f8fafc" stroke="#cbd5e1"/>
-<g font-family="system-ui, 'Noto Sans CJK SC', sans-serif" fill="#152334">
-  <text x="25" y="37" font-size="19" font-weight="700">Transformer · Encoder–Decoder</text>
-  <text x="25" y="61" font-size="14" fill="#475569">原论文结构 · 从下往上读</text>
-  <rect x="22" y="166" width="273" height="240" rx="14" fill="#eaf4ff" stroke="#a7c9e7"/>
-  <rect x="385" y="166" width="273" height="240" rx="14" fill="#fff4e5" stroke="#dbbb8a"/>
-  <text x="42" y="193" font-size="17" font-weight="700" fill="#174b77">Encoder</text>
-  <text x="257" y="193" font-size="16" font-weight="700" fill="#174b77">×6</text>
-  <text x="405" y="193" font-size="17" font-weight="700" fill="#754414">Decoder</text>
-  <text x="620" y="193" font-size="16" font-weight="700" fill="#754414">×6</text>
-  <g fill="white" stroke="#a7c9e7"><rect x="44" y="212" width="229" height="50" rx="8"/><rect x="44" y="349" width="229" height="42" rx="8"/><rect x="44" y="434" width="229" height="43" rx="8"/></g>
-  <g fill="white" stroke="#dbbb8a"><rect x="407" y="212" width="229" height="50" rx="8"/><rect x="407" y="281" width="229" height="49" rx="8"/><rect x="407" y="349" width="229" height="42" rx="8"/><rect x="407" y="434" width="229" height="43" rx="8"/><rect x="407" y="62" width="229" height="60" rx="8"/></g>
-  <g fill="none" stroke="#334155" stroke-width="2" marker-end="url(#tf-arrow-main)">
-    <path d="M158 496V479"/><path d="M158 433V393"/><path d="M158 347V265"/>
-    <path d="M521 496V479"/><path d="M521 433V393"/><path d="M521 347V332"/><path d="M521 279V265"/><path d="M521 210V125"/>
-  </g>
-  <path d="M158 210V133H341V305H404" fill="none" stroke="#025a9c" stroke-width="2.5" marker-end="url(#tf-arrow-memory)"/>
-  <text x="248" y="122" text-anchor="middle" font-size="15" font-weight="700" fill="#025a9c">编码器输出 → K、V</text>
-  <g text-anchor="middle" font-size="17" font-weight="600">
-    <text x="158" y="243">逐位置 FFN</text><text x="158" y="376">多头自注意力</text><text x="158" y="461">词嵌入 + 位置编码</text><text x="158" y="517">源序列</text>
-    <text x="521" y="243">逐位置 FFN</text><text x="521" y="311">多头交叉注意力</text><text x="521" y="376">多头掩码自注意力</text><text x="521" y="461">词嵌入 + 位置编码</text><text x="521" y="517">右移后的目标序列</text>
-    <text x="521" y="86">词表投影 + softmax</text><text x="521" y="108" font-size="14" font-weight="400" fill="#475569">下一个 token 的概率</text>
-  </g>
-</g>
-</svg>
-</div>
-<figcaption>蓝线是编码器最后一层的输出，供每一层 Decoder 的交叉注意力生成 K、V；Q 来自 Decoder。图中每个注意力或 FFN 子层之后都接残差相加和 LayerNorm。</figcaption>
+<figure id="transformer-architecture" style="margin:1.4em 0;text-align:center;">
+<a href="https://arxiv.org/html/1706.03762v7/Figures/ModalNet-21.png"><img src="https://arxiv.org/html/1706.03762v7/Figures/ModalNet-21.png" alt="Transformer 原论文 Figure 1：左侧编码器、右侧解码器，以及两者之间的交叉注意力连接" referrerpolicy="no-referrer" style="display:block;width:100%;max-width:540px;height:auto;margin:0 auto;background:#fff;"></a>
+<figcaption>Figure 1，原图：Vaswani 等，<a href="https://arxiv.org/html/1706.03762v7#S3">Attention Is All You Need</a>（2017）。</figcaption>
 </figure>
 <h2 id="positional-encoding">位置编码（Positional Encoding）</h2>
 <p>前面已经按顺序把序列排成矩阵，为什么还要加位置编码？先不加位置编码和 mask。若用置换矩阵 \(P\) 重排 \(X\) 的列，\(Q,K,V\) 的列也会跟着重排。对同一个 query，参与加权求和的 key 和 value 始终成对移动，结果没变，只是输出也换到了对应的列。记这层 Self-Attention 为 \(F\)，就有</p>
